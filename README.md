@@ -1,6 +1,6 @@
 # Sweet Times performance diagnostic
 
-This test site copies the approved minified release from `budhi-halim/st-website-temp` at commit `84870ad8553a236bf332139b784c04883a00558e` and adds an observational performance recorder. Production JavaScript, stylesheets, images, fonts, effects, resolution, image-loading behavior, and scroll behavior are unchanged.
+This test site copies the approved minified release from `budhi-halim/st-website-temp` at commit `83b306cb7c9faf3567329cf96685de7425c825a6` and adds an observational performance recorder. Production JavaScript, stylesheets, images, fonts, effects, resolution, image-loading behavior, and scroll behavior are unchanged.
 
 ## Run a test
 
@@ -38,3 +38,9 @@ All runtime code is minified. No local build step is needed to serve this reposi
 The paired production release preserves the approved visuals and actual DOM image preparation. It removes repeated full-resolution photograph decoding during scrolling, coordinates header/chapter measurements before foliage style commits, and avoids rewriting dragging classes when no scrollbar drag is active. The same minified production modules run in both repositories. Stylesheets and original processed images are unchanged.
 
 Recorder 1.0.1 corrects a startup race: a first animation-frame timestamp earlier than capture start is skipped while the next callback remains scheduled. The capture still stops at the 60-second deadline. The observation scope and user controls are unchanged.
+
+## Navigation persistence correction — 6 December 2026
+
+Reading-position persistence now coalesces repeated scrollend events from animated anchor navigation. The existing 160 ms quiet-period scheduler produces one settled-position save instead of saving each animation step. Immediate captures before navigation, locale changes, pagehide and disposal remain. The application update changes no stylesheet or asset. Recorder behavior remains version 1.0.1; only its source-release metadata changes.
+
+Temporary rendering experiment pages have been removed from this deployable tree. Their measurements did not establish a reliable additional optimization or a hardware limit. This update should not be read as a claim that all reported rendering stalls are resolved.
