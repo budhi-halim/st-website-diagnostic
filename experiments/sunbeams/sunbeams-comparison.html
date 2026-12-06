@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sunbeam raster comparison — experiment</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#1d3429;color:#fff;font:15px system-ui,sans-serif}header{padding:18px}label{margin-right:20px}button,select,input{font:inherit}section{margin:20px;display:flex;flex-wrap:wrap;gap:20px}figure{margin:0}figcaption{margin:0 0 8px}.sample{position:relative;overflow:hidden;background:#204431;border:0}.sample.checker{background-color:#16362a;background-image:linear-gradient(45deg,#345040 25%,transparent 25%),linear-gradient(-45deg,#345040 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#345040 75%),linear-gradient(-45deg,transparent 75%,#345040 75%);background-size:40px 40px;background-position:0 0,0 20px,20px -20px,-20px 0}.mask{position:absolute;inset:0;mask-image:radial-gradient(ellipse at 50% 30%,#000b,transparent 73%)}pre{padding:20px;white-space:pre-wrap}
+</style></head><body><header><h1>Sunbeam cache comparison</h1><p>Analysis only. Same toolkit dimensions, formula, palette, blur, raster scale, and time. Reference rerasterizes vectors; candidate transforms unchanged ray textures. Use equal-size screenshots before accepting the candidate.</p>
+<label>Phase <select id="phase"><option>day</option><option>dawn</option><option>evening</option><option>night</option></select></label>
+<label>Time <input id="time" type="range" min="0" max="1100" step="0.1" value="0"><output id="seconds">0</output> s</label>
+<label><input id="mask" type="checkbox" checked> Existing radial mask</label><label><input id="checker" type="checkbox"> Contrast grid</label>
+<button id="rebuild">Rebuild candidate at this time</button><button id="pixel-checks">Run physical-pixel checks</button><a id="download" hidden>Download results</a></header>
+<section><figure><figcaption>Upstream ray formula</figcaption><div class="sample" id="reference"><div class="mask" id="ref-mask"><canvas id="ref-canvas"></canvas></div></div></figure><figure><figcaption>Cached ray textures</figcaption><div class="sample" id="candidate"><div class="mask" id="candidate-mask"></div></div></figure></section>
+<pre id="stats"></pre><pre id="pixel-results"></pre><script type="module">
+import {SITE_OPTIONS,PHASE_OPTIONS,createCachedSunbeamsRenderer,drawReference} from './cached-sunbeams.mjs';
+import {runPixelChecks} from './pixel-validation.mjs';
+const params=new URLSearchParams(location.search),width=Number(params.get('width'))||720,height=Number(params.get('height'))||420;
+const ref=document.querySelector('#ref-canvas'),mount=document.querySelector('#candidate-mask'),phase=document.querySelector('#phase'),time=document.querySelector('#time');
+for(const host of document.querySelectorAll('.sample'))Object.assign(host.style,{width:width+'px',height:height+'px'});
+let options={...SITE_OPTIONS,...PHASE_OPTIONS.day};let renderer=createCachedSunbeamsRenderer(mount,options);renderer.resize(width,height);
+function refresh(){const at=Number(time.value);drawReference(ref,width,height,options,at,devicePixelRatio);renderer.render(at);document.querySelector('#seconds').value=at.toFixed(1);document.querySelector('#stats').textContent=JSON.stringify({time:at,width,height,dpr:devicePixelRatio,...renderer.getState()},null,2);}
+phase.addEventListener('change',()=>{options={...SITE_OPTIONS,...PHASE_OPTIONS[phase.value]};renderer.setOptions(options);refresh();});time.addEventListener('input',refresh);
+document.querySelector('#mask').addEventListener('change',event=>{for(const item of document.querySelectorAll('.mask'))item.style.maskImage=event.target.checked?'':'none';});
+document.querySelector('#checker').addEventListener('change',event=>{for(const item of document.querySelectorAll('.sample'))item.classList.toggle('checker',event.target.checked);});
+document.querySelector('#rebuild').addEventListener('click',()=>{renderer.destroy();renderer=createCachedSunbeamsRenderer(mount,options);renderer.resize(width,height);refresh();});refresh();
+let reportURL=null;
+document.querySelector('#pixel-checks').addEventListener('click',async event=>{
+  const button=event.currentTarget,output=document.querySelector('#pixel-results');button.disabled=true;
+  try{const report=await runPixelChecks({onProgress:(row,n)=>{output.textContent=`${n}/63 — ${row.phase}, ${row.width}×${row.height}, t=${row.time}s: max composite delta ${row.maxCompositeChannelDelta.toFixed(3)}/255`;}});
+    output.textContent=JSON.stringify(report,null,2);window.sunbeamPixelReport=report;
+    if(reportURL)URL.revokeObjectURL(reportURL);reportURL=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+    const link=document.querySelector('#download');link.href=reportURL;link.download='sunbeams-pixel-comparison.json';link.hidden=false;
+  }catch(error){output.textContent=error.stack||String(error);}finally{button.disabled=false;}
+});
+window.sunbeamComparison={get renderer(){return renderer},get options(){return options},width,height,setTime(at){time.value=String(at);refresh();}};
+</script></body></html>
