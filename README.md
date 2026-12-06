@@ -1,6 +1,6 @@
 # Sweet Times performance diagnostic
 
-This test site copies the approved minified release from `budhi-halim/st-website-temp` at commit `1c465b3215802c4e0cf5af9af89eee153f18606a` and adds an observational performance recorder. Production JavaScript, stylesheets, images, fonts, effects, resolution, image-loading behavior, and scroll behavior are unchanged.
+This test site copies the approved minified release from `budhi-halim/st-website-temp` at commit `84870ad8553a236bf332139b784c04883a00558e` and adds an observational performance recorder. Production JavaScript, stylesheets, images, fonts, effects, resolution, image-loading behavior, and scroll behavior are unchanged.
 
 ## Run a test
 
@@ -35,6 +35,6 @@ All runtime code is minified. No local build step is needed to serve this reposi
 
 ## Release update — 6 December 2026
 
-The paired production release includes visually equivalent glass reflection and foliage geometry optimizations, actual DOM image preparation, and bounded near-viewport image decoding. These same minified production modules run in both repositories.
+The paired production release preserves the approved visuals and actual DOM image preparation. It removes repeated full-resolution photograph decoding during scrolling, coordinates header/chapter measurements before foliage style commits, and avoids rewriting dragging classes when no scrollbar drag is active. The same minified production modules run in both repositories. Stylesheets and original processed images are unchanged.
 
 Recorder 1.0.1 corrects a startup race: a first animation-frame timestamp earlier than capture start is skipped while the next callback remains scheduled. The capture still stops at the 60-second deadline. The observation scope and user controls are unchanged.
