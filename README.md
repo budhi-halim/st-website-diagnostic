@@ -1,6 +1,6 @@
 # Sweet Times performance diagnostic
 
-This test site copies the approved minified release from `budhi-halim/st-website-temp` at commit `66c8780f1ce95897558f6be21263fc1cb029f90e` and adds an observational performance recorder. Production JavaScript, stylesheets, images, fonts, effects, resolution, image-loading behavior, and scroll behavior are unchanged.
+This test site copies the approved minified release from `budhi-halim/st-website-temp` at commit `1c465b3215802c4e0cf5af9af89eee153f18606a` and adds an observational performance recorder. Production JavaScript, stylesheets, images, fonts, effects, resolution, image-loading behavior, and scroll behavior are unchanged.
 
 ## Run a test
 
@@ -32,3 +32,9 @@ The recorder uses supported browser APIs, reports unsupported fields, samples ex
 The requested window is 60 seconds of wall time after loader completion. If the browser/OS suspends the tab, export can only run when it resumes; hidden intervals and deadline delay are reported. The report's timestamps use `performance.timeOrigin` and milliseconds relative to it.
 
 All runtime code is minified. No local build step is needed to serve this repository. This is a diagnostic test repository and is excluded from indexing with `robots.txt` and page metadata.
+
+## Release update — 6 December 2026
+
+The paired production release includes visually equivalent glass reflection and foliage geometry optimizations, actual DOM image preparation, and bounded near-viewport image decoding. These same minified production modules run in both repositories.
+
+Recorder 1.0.1 corrects a startup race: a first animation-frame timestamp earlier than capture start is skipped while the next callback remains scheduled. The capture still stops at the 60-second deadline. The observation scope and user controls are unchanged.
