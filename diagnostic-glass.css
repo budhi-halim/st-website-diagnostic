@@ -1,0 +1,80 @@
+/* Experimental glass treatments; original panel geometry remains untouched. */
+html[data-diag-glass] .glass-optic--simulated {
+  display:block;
+  overflow:hidden;
+  border-radius:inherit;
+  pointer-events:none;
+  position:absolute;
+  inset:0;
+  z-index:0;
+  isolation:isolate;
+}
+html[data-diag-glass] .glass-optic--simulated::after {
+  z-index:3;
+}
+html[data-diag-glass] .glass-optic--simulated .diag-glass-rim {
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  pointer-events:none;
+  z-index:2;
+}
+html[data-diag-glass="css"] .diag-glass-rim {
+  background:
+    linear-gradient(155deg,#fff9 0%,#fff0 25%,#fff0 75%,#c7ffe54d 100%),
+    linear-gradient(180deg,#f5fff445 0%,#d1f6e90a 38%,#e0ffec12 68%,#547d6b46 100%);
+  box-shadow:
+    inset 0 1px 1px #fffE,
+    inset 1px 0 2px #f7fffad9,
+    inset -1px -2px 2px #244c4060,
+    inset 0 4px 5px -2px #f7fffae8,
+    inset 0 -4px 5px -2px #90bda66e,
+    inset 0 0 0 2px #ffffff38,
+    inset 0 0 8px #f3fff54d;
+}
+html:is([data-diag-glass="baked"],[data-diag-glass="scenic"]) .diag-glass-rim {
+  border:1px solid transparent;
+  border-image-repeat:stretch;
+  border-image-source: url("./assets/glass-diagnostic/rim-nav.png");
+  border-image-slice:75 90 75 90;
+  border-image-width:25px 30px 25px 30px;
+}
+html:is([data-diag-glass="baked"],[data-diag-glass="scenic"]) [data-glass-host="time"] .diag-glass-rim {
+  border-image-source:url("./assets/glass-diagnostic/rim-time.png");
+  border-image-slice:63 72 63 72;
+  border-image-width:21px 24px 21px 24px;
+}
+html:is([data-diag-glass="baked"],[data-diag-glass="scenic"]) [data-glass-host="chapters"] .diag-glass-rim {
+  border-image-source:url("./assets/glass-diagnostic/rim-rail.png");
+  border-image-slice:78 63 78 63;
+  border-image-width:26px 21px 26px 21px;
+}
+html:is([data-diag-glass="baked"],[data-diag-glass="scenic"]) :is([data-glass-host="language"],[data-glass-host="menu"]) .diag-glass-rim {
+  border:0;
+  border-image:none;
+  background: url("./assets/glass-diagnostic/rim-small.png") center / 100% 100% no-repeat;
+}
+html:is([data-diag-glass="baked"],[data-diag-glass="scenic"]) .glass-optic--simulated {
+  background:linear-gradient(180deg,#f8fff51a,#ddf8e908 52%,#6e9a7e26);
+}
+html[data-diag-glass="scenic"] .diag-glass-scene {
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  overflow:hidden;
+  pointer-events:none;
+  z-index:1;
+  opacity:.64;
+}
+html[data-diag-glass="scenic"] .diag-glass-scene > span {
+  position:absolute;
+  inset:0;
+  background-repeat:no-repeat;
+  background-size:var(--diag-scene-w,100vw) var(--diag-scene-h,100vh);
+  background-position:var(--diag-scene-x,0px) var(--diag-scene-y,0px);
+}
+html[data-diag-glass="scenic"] .diag-glass-scene .scene-day{background-image:url("./assets/glass-diagnostic/scene-day.webp");opacity:var(--day-weight)}
+html[data-diag-glass="scenic"] .diag-glass-scene .scene-dawn{background-image:url("./assets/glass-diagnostic/scene-dawn.webp");opacity:var(--dawn-weight)}
+html[data-diag-glass="scenic"] .diag-glass-scene .scene-evening{background-image:url("./assets/glass-diagnostic/scene-evening.webp");opacity:var(--evening-weight)}
+html[data-diag-glass="scenic"] .diag-glass-scene .scene-night{background-image:url("./assets/glass-diagnostic/scene-night.webp");opacity:var(--night-weight)}
+@media(forced-colors:active){html[data-diag-glass] .glass-optic--simulated{display:none}}
