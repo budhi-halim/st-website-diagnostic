@@ -233,6 +233,22 @@ function stageJourney(layer, layout, from, to) {
 }
 
 export function createAnchorNavigator({getMotion = () => true} = {}) {
+  if (window.ST_DIAGNOSTIC?.nativeNavigation) return {
+    navigate(target, href) {
+      if (!target) return false;
+      const url = new URL(href, document.baseURI);
+      if (url.origin !== location.origin || url.pathname !== location.pathname || url.search !== location.search) return false;
+      if (url.href !== location.href) {
+        const detail = {url: url.href};
+        document.dispatchEvent(new CustomEvent("st:before-navigate",{detail}));
+        try { history.pushState(history.state,"",url.href); document.dispatchEvent(new CustomEvent("st:navigate",{detail})); } catch {}
+      }
+      const to = destination(target);
+      focusTarget(target);
+      window.scrollTo({top:to,behavior:getMotion()&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches?"smooth":"instant"});
+      return true;
+    }, cancel(){}, destroy(){}
+  };
   const root = document.documentElement;
   const content = document.getElementById('main');
   const layer = content?.querySelector(':scope > [data-navigation-world]');

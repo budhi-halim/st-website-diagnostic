@@ -34,6 +34,16 @@ export function requiredPhotoWidth(width, height, ratio, fit, density) {
 
 export function installAdaptivePhotos(photos) {
   const byPath = new Map(Object.values(photos).filter(p => p?.responsive?.length).map(p => [p.src, p]));
+  const mode=window.ST_DIAGNOSTIC?.photo;
+  if(mode==="original"||mode==="small"){
+    for(const img of document.querySelectorAll("img[data-photo-original]")){
+      const photo=byPath.get(img.dataset.photoOriginal);if(!photo)continue;
+      img.removeAttribute("srcset");img.removeAttribute("sizes");
+      img.src=url(mode==="original"?photo.src:photo.src.replace("assets/photos/","assets/photos/diagnostic-640/"));
+      img.dataset.responsiveSelected=mode==="original"?String(photo.width):String(Math.round(photo.width*Math.min(1,640/Math.max(photo.width,photo.height))));
+    }
+    return {destroy(){}};
+  }
   const states = [];
   let started = false, suspended = false, disposed = false, timer = 0, downgradeTimer = 0;
   let running = 0, queue = new Set(), observed = false, media;
