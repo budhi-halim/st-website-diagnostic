@@ -1,7 +1,6 @@
 const root = new URL('./', import.meta.url);
 const url = path => new URL(path, root).href;
 const records = new WeakMap();
-const srcKey = value => { try { return new URL(value, document.baseURI).href; } catch { return ''; } };
 const choose = (variants, width) => variants.find(v => v.width >= width) || variants.at(-1);
 
 export function configureResponsivePhoto(img, photo) {
@@ -79,6 +78,7 @@ export function installAdaptivePhotos(photos) {
       queue.delete(s);
       if (s.pending || s.desired === s.current || !s.near || !s.img.isConnected) continue;
       const v = s.desired, revision = s.revision;
+      let decoded = false;
       const pre = new Image();
       s.pending = v;
       running++;
@@ -86,6 +86,7 @@ export function installAdaptivePhotos(photos) {
       pre.fetchPriority = 'low';
       pre.src = url(v.src);
       Promise.resolve().then(() => pre.decode()).then(() => {
+        decoded = true;
         if (!disposed && !suspended && s.near && s.revision === revision &&
             s.desired === v && s.img.isConnected && s.img.dataset.photoOriginal === s.photo.src) {
           assign(s, v);
@@ -95,7 +96,7 @@ export function installAdaptivePhotos(photos) {
       }).finally(() => {
         s.pending = null;
         running--;
-        if (!disposed && s.desired !== v && s.desired !== s.current && s.near) queue.add(s);
+        if (!disposed && s.near && s.desired !== s.current && (s.desired !== v || (decoded && s.revision !== revision))) schedule();
         pump();
       });
     }
@@ -139,7 +140,12 @@ export function installAdaptivePhotos(photos) {
       const s = records.get(entry.target);
       if (!s) continue;
       const {width:w, height:h} = entry.contentRect;
-      if (w > 0 && h > 0) { s.w = w; s.h = h; }
+      if (w > 0 && h > 0) {
+        if (Math.abs(s.w-w)>1 || Math.abs(s.h-h)>1) {
+          s.revision++; s.lowSince=0; queue.delete(s);
+        }
+        s.w = w; s.h = h;
+      }
     }
     schedule();
   }) : null;
@@ -162,6 +168,7 @@ export function installAdaptivePhotos(photos) {
     const next = (window.devicePixelRatio || 1) * (window.visualViewport?.scale || 1);
     if (Math.abs(next - density) > .005) {
       density = next;
+      queue.clear();
       for (const s of states) { s.lowSince = 0; s.revision++; }
       schedule();
     }
