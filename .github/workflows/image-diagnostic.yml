@@ -1,23 +1,32 @@
-name: Verify diagnostic test selector
+name: Build and verify prebaked glass experiments
 on:
   push:
     branches: [diagnostic-image-build]
 permissions:
-  contents: read
+  contents: write
 jobs:
-  browser:
+  glass:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Validate diagnostic modes
+      - name: Bake glass textures and run functional checks
         shell: bash
         run: |
           set -euo pipefail
-          cp .github/diagnostic/verify-modes.py /tmp/verify-modes.py
-          git switch --detach 166e69a028e79f4e6449d7f05e6f2d3a80632413
-          for f in app.js adaptive-images.js toolkit-effects.js anchor-navigation.js diagnostic-fps.js sky-entry.js stars-app.js; do node --input-type=module --check < "$f"; done
-          python -m pip install playwright
+          cp .github/diagnostic/bake-glass.py /tmp/bake-glass.py
+          cp .github/diagnostic/verify-glass.py /tmp/verify-glass.py
+          git switch --detach 76b680d9730e1d4bdb8176e6538daf0722b44e60
+          python -m pip install Pillow numpy playwright
+          python /tmp/bake-glass.py
+          for f in diagnostic-glass.js toolkit-effects.js app.js sky-entry.js stars-app.js; do node --input-type=module --check < "$f"; done
           python -m http.server 8765 > /tmp/server.log 2>&1 &
-          python /tmp/verify-modes.py
+          python /tmp/verify-glass.py
+          git add assets/glass-diagnostic
+          test "$(git diff --cached --name-only | wc -l)" -eq 8
+          git config user.name "Sweet Times diagnostic"
+          git config user.email "actions@users.noreply.github.com"
+          git commit -m "Bake static optical bevel textures and four scenic glass plates"
+          git push origin HEAD:refs/heads/diagnostic-image-output
+          git rev-parse HEAD
