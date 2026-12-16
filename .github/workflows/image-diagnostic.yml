@@ -16,8 +16,8 @@ jobs:
         run: |
           set -euo pipefail
           cp .github/diagnostic/verify-optics.py /tmp/verify-optics.py
-          git switch --detach 74da4967758dbb1ca76ecae016f637239bf0b2e4
-          npm pack html2canvas-pro@2.6.6 --pack-destination /tmp >/tmp/npm-pack.log
+          git switch --detach 9d32b1ef651526d9a11a988165285e6940833150
+          npm pack --silent html2canvas-pro@2.6.6 --pack-destination /tmp >/tmp/npm-pack.log
           tar -tf /tmp/html2canvas-pro-2.6.6.tgz | grep -E 'dist/html2canvas-pro.min.js|LICENSE'
           tar -xOf /tmp/html2canvas-pro-2.6.6.tgz package/dist/html2canvas-pro.min.js > assets/glass-diagnostic/html2canvas-pro.min.js
           tar -xOf /tmp/html2canvas-pro-2.6.6.tgz package/LICENSE > assets/glass-diagnostic/html2canvas-pro-LICENSE.txt
