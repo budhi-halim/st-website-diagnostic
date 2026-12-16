@@ -1,0 +1,53 @@
+name: Build image-only diagnostic
+on:
+  push:
+    branches: [diagnostic-image-build]
+permissions:
+  contents: write
+jobs:
+  resize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Mirror exact preview and resize photographs
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch https://github.com/budhi-halim/st-website-temp.git a9ce2f9fab6313369905307bf89985db8a91d1f2
+          git switch --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "a9ce2f9fab6313369905307bf89985db8a91d1f2"
+          git reset --soft 4fbc23df4a3e8b88c00b04a7953a0516fc2dfc31
+          python -m pip install Pillow
+          python - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          before_bytes = after_bytes = before_pixels = after_pixels = 0
+          files = sorted(Path('assets/photos').glob('*.webp'))
+          assert len(files) == 22, len(files)
+          for p in files:
+              before_bytes += p.stat().st_size
+              with Image.open(p) as im:
+                  old = im.size
+                  before_pixels += old[0]*old[1]
+                  icc = im.info.get('icc_profile')
+                  im.thumbnail((640,640), Image.Resampling.LANCZOS)
+                  new = im.size
+                  after_pixels += new[0]*new[1]
+                  kwargs = dict(format='WEBP',quality=78,method=6)
+                  if icc: kwargs['icc_profile'] = icc
+                  im.save(p,**kwargs)
+              after_bytes += p.stat().st_size
+              print(f'{p}: {old} -> {new}, {p.stat().st_size} bytes')
+          print(f'TOTAL bytes {before_bytes} -> {after_bytes}; pixels {before_pixels} -> {after_pixels}')
+          PY
+          git add assets/photos
+          git diff --cached --name-only a9ce2f9fab6313369905307bf89985db8a91d1f2 > /tmp/changed
+          test "$(wc -l < /tmp/changed)" -eq 22
+          if grep -v '^assets/photos/.*\.webp$' /tmp/changed; then exit 1; fi
+          git config user.name "Sweet Times diagnostic"
+          git config user.email "actions@users.noreply.github.com"
+          git commit -m "Image-only diagnostic: mirror a9ce2f9 with 640px photos"
+          git push origin HEAD:refs/heads/diagnostic-image-output
+          git rev-parse HEAD
