@@ -1,5 +1,5 @@
 import {LIQUID_MAP} from './glass-research-map.js';
-import {createGpuGlass} from './glass-research-gpu.js?v=optics20261216a';
+import {createGpuGlass} from './glass-research-gpu.js?v=optics20261216b';
 const SVG='http://www.w3.org/2000/svg';
 const node=(tag,attrs,parent)=>{const el=document.createElementNS(SVG,tag);for(const [k,v] of Object.entries(attrs||{}))el.setAttribute(k,String(v));parent?.append(el);return el};
 function loadImage(src){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=src})}

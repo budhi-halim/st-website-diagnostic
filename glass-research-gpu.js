@@ -1,4 +1,5 @@
 import {navigationOffset} from './anchor-navigation.js?v=diagnostic20261216c';
+import {reconstructDOM} from './glass-research-raster.js?v=optics20261216b';
 const phases=['day','dawn','evening','night'];
 const vertex='attribute vec2 a; varying vec2 uv; void main(){uv=vec2((a.x+1.0)*.5,(1.0-a.y)*.5);gl_Position=vec4(a,0.,1.);}';
 const fragment="precision mediump float;\nvarying vec2 uv;\nuniform sampler2D sDay,sDawn,sEvening,sNight,sLeaves,sPage,sMap;\nuniform vec4 panel,radius,sceneRect,leafRect,pageRect,weights;\nuniform float strength,leafLight,blur;\nvec2 coord(vec2 p,vec4 rect){return (p-rect.xy)/max(rect.zw,vec2(1.));}\nvec4 over(vec4 dst,vec4 src){return vec4(mix(dst.rgb,src.rgb,src.a),1.);}\nvec3 sampleScene(vec2 p){\n vec2 t=clamp(coord(p,sceneRect),0.,1.);\n vec3 c=texture2D(sDay,t).rgb;\n c=mix(c,texture2D(sDawn,t).rgb,weights.y);\n c=mix(c,texture2D(sEvening,t).rgb,weights.z);\n c=mix(c,texture2D(sNight,t).rgb,weights.w);\n vec4 leaf=texture2D(sLeaves,clamp(coord(p,leafRect),0.,1.));leaf.rgb*=leafLight;\n c=mix(c,leaf.rgb,leaf.a);\n vec2 q=coord(p,pageRect);\n if(q.x>=0.&&q.y>=0.&&q.x<=1.&&q.y<=1.){vec4 content=texture2D(sPage,q);c=mix(c,content.rgb,content.a);}\n return c;\n}\nvoid main(){\n vec2 local=uv*panel.zw;\n float r=uv.y<.5?(uv.x<.5?radius.x:radius.y):(uv.x<.5?radius.w:radius.z);\n vec2 d=abs(local-panel.zw*.5)-panel.zw*.5+vec2(r);\n float sd=length(max(d,0.))+min(max(d.x,d.y),0.)-r;\n float mask=1.-smoothstep(-.75,.75,sd);\n if(mask<=0.)discard;\n vec2 mapUV=clamp((uv+vec2(.1))/1.2,0.,1.);\n vec2 offset=(texture2D(sMap,mapUV).rg-vec2(.5))*strength;\n vec2 p=panel.xy+local+offset;\n vec3 c=sampleScene(p)*.5;\n c+=sampleScene(p+vec2(blur,0.))*.125;\n c+=sampleScene(p-vec2(blur,0.))*.125;\n c+=sampleScene(p+vec2(0.,blur))*.125;\n c+=sampleScene(p-vec2(0.,blur))*.125;\n gl_FragColor=vec4(clamp(c*1.035,0.,1.),mask);\n}";
@@ -29,7 +30,7 @@ async function nativeSnapshot(main,w,h,scale,upload){
   canvas.setAttribute('content','drawable');canvas.setAttribute('layoutsubtree','');
   canvas.setAttribute('aria-hidden','true');canvas.inert=true;
   canvas.width=Math.ceil(w*scale);canvas.height=Math.ceil(h*scale);
-  canvas.style.cssText='position:fixed;inset:0 auto auto 0;z-index:-3;pointer-events:none;width:'+w+'px;height:'+h+'px';
+  canvas.style.cssText='position:fixed;inset:auto auto 0 0;z-index:18;opacity:.001;pointer-events:none;width:2px;height:2px';
   const clone=main.cloneNode(true);clone.setAttribute('drawable','');clone.inert=true;
   clone.style.width=w+'px';clone.style.height=h+'px';clone.style.margin='0';
   clone.setAttribute('data-optics-capture-clone','');
@@ -65,7 +66,7 @@ async function nativeSnapshot(main,w,h,scale,upload){
 async function rasterSnapshot(main,w,h,scale){
   const raster=await loadRaster();
   return raster(main,{backgroundColor:null,scale,width:w,height:h,windowWidth:innerWidth,windowHeight:innerHeight,scrollX:0,scrollY:0,logging:false,useCORS:false,allowTaint:false,
-    onclone(doc){const target=doc.getElementById('main');if(target)prepareClone(target);
+    onclone(doc){const target=doc.getElementById('main');if(target){prepareClone(target);target.style.visibility='visible';target.style.opacity='1';target.style.overflow='visible'}doc.documentElement.classList.remove('booting','boot-preparing','boot-revealing');doc.body.classList.add('scene-ready','is-entered');
       const style=doc.createElement('style');style.textContent='*{animation:none!important;transition:none!important}.reveal{opacity:1!important;transform:none!important}';doc.head.append(style);
     }});
 }
@@ -154,10 +155,12 @@ export function createGpuGlass(mode,map){
       gl.texElementSubImage2D(gl.TEXTURE_2D,0,0,0,elementImage,{width:tw,height:th});
       return gl.getError()===gl.NO_ERROR;
     };
-    const result=native?await nativeSnapshot(main,w,h,scale,uploadNative):null;
-    const snapshot=result?.canvas||(!native?await rasterSnapshot(main,w,h,scale):null);
+    let result=null,snapshot=null;
+    if(native){result=await nativeSnapshot(main,w,h,scale,uploadNative);snapshot=result?.canvas}
+    else{try{snapshot=await rasterSnapshot(main,w,h,scale)}catch(e){console.warn('[Glass research] raster capture failed; reconstructing DOM',e)}}
+    if(!native&&!snapshot){snapshot=await reconstructDOM(main,w,h,scale);captureMethod='DOM reconstruction'}
     if(disposed||rev!==revision)return false;
-    const tw=result?.width||snapshot?.width,th=result?.height||snapshot?.height;
+    let tw=result?.width||snapshot?.width,th=result?.height||snapshot?.height;
     if(!tw||!th||tw>max||th>max)throw Error('Snapshot exceeds texture bounds');
     if(!result?.direct){
       gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,contentTex);
@@ -177,6 +180,13 @@ export function createGpuGlass(mode,map){
       }
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(fbo);
+    if(!alpha&&!native&&captureMethod!=='DOM reconstruction'){
+      if(snapshot)snapshot.width=snapshot.height=1;
+      snapshot=await reconstructDOM(main,w,h,scale);captureMethod='DOM reconstruction';tw=snapshot.width;th=snapshot.height;
+      gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,contentTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,snapshot);
+      if(gl.getError()!==gl.NO_ERROR)throw Error('Reconstructed texture upload failed');
+      alpha=true;
+    }
     if(!alpha)throw Error('Page texture was blank');
     sourceScale=scale;
     root.dataset.opticsCapture=tw+'x'+th;
@@ -197,18 +207,20 @@ export function createGpuGlass(mode,map){
       if(disposed)return;
       active=true;canvas.style.display=enabled?'block':'none';
       for(const [h,r] of hosts){r.optic.classList.remove('is-simulated');h.dataset.glassBackend='WebGL cached DOM'}
-      label(native?(root.dataset.opticsCaptureMethod.endsWith('direct')?'WEBGL native direct':'WEBGL native 2D'):low?'WEBGL low-res DOM':'WEBGL raster DOM');delete root.dataset.opticsFailure;
+      label(native?(root.dataset.opticsCaptureMethod.endsWith('direct')?'WEBGL native direct':'WEBGL native 2D'):root.dataset.opticsCaptureMethod==='DOM reconstruction'?(low?'WEBGL low-res rebuilt':'WEBGL rebuilt DOM'):low?'WEBGL low-res DOM':'WEBGL raster DOM');delete root.dataset.opticsFailure;
       draw();
     }catch(error){fail(error)}
   }
   function prepare({signal}={}){
-    if(!capturePromise)capturePromise=setup();
-    // Bound the loader wait: a slow GPU capture is allowed to fall back visibly.
-    return new Promise(resolve=>{
-      let finished=false;const timer=setTimeout(()=>{if(!active){revision++;fail(Error('GPU preparation timeout'))}finish()},16000);
-      function finish(){if(finished)return;finished=true;clearTimeout(timer);resolve(!signal?.aborted&&!disposed)}
-      capturePromise.then(finish,finish);
-    });
+    if(signal?.aborted||disposed)return Promise.resolve(false);
+    if(!capturePromise){
+      capturePromise=new Promise(resolve=>{
+        const begin=()=>{setTimeout(()=>{if(disposed){resolve();return}setup().then(resolve,resolve)},80)};
+        if(document.querySelector('.scene-loader')?.dataset.loaderHidden==='true'||!document.documentElement.classList.contains('booting'))begin();
+        else document.addEventListener('st:scene-visible',begin,{once:true});
+      });
+    }
+    return Promise.resolve(true);
   }
   function resizeOutput(){
     const w=innerWidth,h=innerHeight,scale=Math.min(devicePixelRatio||1,low?.75:1.25);
