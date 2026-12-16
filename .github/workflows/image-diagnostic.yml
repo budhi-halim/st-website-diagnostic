@@ -1,32 +1,33 @@
-name: Build and verify prebaked glass experiments
+name: Build and verify real optical research
 on:
   push:
     branches: [diagnostic-image-build]
 permissions:
   contents: write
 jobs:
-  glass:
+  research:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Bake glass textures and run functional checks
+      - name: Fetch pinned rasterizer, test real filters and shader
         shell: bash
         run: |
           set -euo pipefail
-          cp .github/diagnostic/bake-glass.py /tmp/bake-glass.py
-          cp .github/diagnostic/verify-glass.py /tmp/verify-glass.py
-          git switch --detach 76b680d9730e1d4bdb8176e6538daf0722b44e60
-          python -m pip install Pillow numpy playwright
-          python /tmp/bake-glass.py
-          for f in diagnostic-glass.js toolkit-effects.js app.js sky-entry.js stars-app.js; do node --input-type=module --check < "$f"; done
+          cp .github/diagnostic/verify-optics.py /tmp/verify-optics.py
+          git switch --detach 74da4967758dbb1ca76ecae016f637239bf0b2e4
+          npm pack html2canvas-pro@2.6.6 --pack-destination /tmp >/tmp/npm-pack.log
+          tar -tf /tmp/html2canvas-pro-2.6.6.tgz | grep -E 'dist/html2canvas-pro.min.js|LICENSE'
+          tar -xOf /tmp/html2canvas-pro-2.6.6.tgz package/dist/html2canvas-pro.min.js > assets/glass-diagnostic/html2canvas-pro.min.js
+          tar -xOf /tmp/html2canvas-pro-2.6.6.tgz package/LICENSE > assets/glass-diagnostic/html2canvas-pro-LICENSE.txt
+          for f in glass-research.js glass-research-gpu.js glass-research-map.js diagnostic-fps.js toolkit-effects.js app.js sky-entry.js stars-app.js; do node --input-type=module --check < "$f"; done
+          python -m pip install playwright Pillow
           python -m http.server 8765 > /tmp/server.log 2>&1 &
-          python /tmp/verify-glass.py
-          git add assets/glass-diagnostic
-          test "$(git diff --cached --name-only | wc -l)" -eq 8
+          python /tmp/verify-optics.py
+          git add assets/glass-diagnostic/html2canvas-pro*
           git config user.name "Sweet Times diagnostic"
           git config user.email "actions@users.noreply.github.com"
-          git commit -m "Bake static optical bevel textures and four scenic glass plates"
+          git commit -m "Pin licensed DOM rasterizer for GPU optical experiments"
           git push origin HEAD:refs/heads/diagnostic-image-output
           git rev-parse HEAD
