@@ -27,6 +27,7 @@ def run(mobile):
             p.goto(base+'/'+('id' if mobile else 'en')+'/landscape/?time=day&diag='+mode+fps,wait_until='domcontentloaded',timeout=30000)
             p.wait_for_function("document.body.dataset.ready==='true' && document.querySelectorAll('img[data-responsive-selected]').length>=20",timeout=30000)
             p.wait_for_function("document.querySelector('.scene-loader').dataset.loaderHidden==='true'",timeout=60000)
+            p.wait_for_function("document.documentElement.dataset.opticsBackend && document.documentElement.dataset.opticsBackend!=='GPU initializing'",timeout=45000)
             p.wait_for_function("!document.querySelector('[data-optics-capture-clone]')",timeout=12000)
             state=p.evaluate("""()=>({diag:ST_DIAGNOSTIC,backend:document.documentElement.dataset.opticsBackend,drawn:document.documentElement.dataset.opticsDrawn,capture:document.documentElement.dataset.opticsCapture,failure:document.documentElement.dataset.opticsFailure,live:document.querySelectorAll('ft-glass').length,research:document.querySelectorAll('.glass-optic--research').length,panes:[...document.querySelectorAll('.research-pane,.research-strip')].map(e=>getComputedStyle(e).backdropFilter),filters:[...document.querySelectorAll('filter[id^="st-optic-"]')].map(e=>({id:e.id,region:e.getAttribute('width'),ops:[...e.children].map(c=>c.localName)})),sun:!!document.querySelector('.forest-sunbeams'),photos:[...document.querySelectorAll('img[data-responsive-selected]')].every(e=>e.complete&&e.naturalWidth>0),height:document.documentElement.scrollHeight,fps:!!document.querySelector('#diagnostic-fps'),nativeAPI:typeof HTMLCanvasElement.prototype.requestPaint==='function'&&typeof CanvasRenderingContext2D.prototype.drawElementImage==='function'})""")
             print(device,mode,'state',json.dumps(state,ensure_ascii=False),warnings,flush=True)
@@ -48,10 +49,10 @@ def run(mobile):
                     host.hover() if not mobile else None
                     p.wait_for_timeout(300)
                     box=host.bounding_box()
-                    before=Image.open(BytesIO(p.screenshot(clip=box))).convert('RGB')
+                    before=Image.open(BytesIO(host.screenshot())).convert('RGB')
                     p.evaluate("""()=>{for(const e of document.querySelectorAll('.research-pane,.research-strip'))e.style.setProperty('backdrop-filter','none','important')}""")
                     p.wait_for_timeout(150)
-                    after=Image.open(BytesIO(p.screenshot(clip=box))).convert('RGB')
+                    after=Image.open(BytesIO(host.screenshot())).convert('RGB')
                     delta=ImageStat.Stat(ImageChops.difference(before,after)).mean
                     print(device,mode,'optical screenshot delta',delta,flush=True)
                     assert max(delta)>.05,delta
@@ -68,7 +69,7 @@ def run(mobile):
                     box=host.bounding_box()
                     before=Image.open(BytesIO(p.screenshot(clip=box))).convert('RGB')
                     p.evaluate("document.querySelector('.glass-research-gpu').style.display='none'")
-                    after=Image.open(BytesIO(p.screenshot(clip=box))).convert('RGB')
+                    after=Image.open(BytesIO(host.screenshot())).convert('RGB')
                     delta=ImageStat.Stat(ImageChops.difference(before,after)).mean
                     print(device,mode,'shader screenshot delta',delta,flush=True)
                     assert max(delta)>.05,delta

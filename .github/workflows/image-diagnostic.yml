@@ -16,18 +16,18 @@ jobs:
         run: |
           set -euo pipefail
           cp .github/diagnostic/verify-optics.py /tmp/verify-optics.py
-          git switch --detach 9d32b1ef651526d9a11a988165285e6940833150
+          git switch --detach 8f215176972abf9a6019dc41d3bc71f00215fc32
           npm pack --silent html2canvas-pro@2.6.6 --pack-destination /tmp >/tmp/npm-pack.log
           tar -tf /tmp/html2canvas-pro-2.6.6.tgz | grep -E 'dist/html2canvas-pro.min.js|LICENSE'
           tar -xOf /tmp/html2canvas-pro-2.6.6.tgz package/dist/html2canvas-pro.min.js > assets/glass-diagnostic/html2canvas-pro.min.js
           tar -xOf /tmp/html2canvas-pro-2.6.6.tgz package/LICENSE > assets/glass-diagnostic/html2canvas-pro-LICENSE.txt
-          for f in glass-research.js glass-research-gpu.js glass-research-map.js diagnostic-fps.js toolkit-effects.js app.js sky-entry.js stars-app.js; do node --input-type=module --check < "$f"; done
-          python -m pip install playwright Pillow
-          python -m http.server 8765 > /tmp/server.log 2>&1 &
-          python /tmp/verify-optics.py
+          for f in glass-research.js glass-research-gpu.js glass-research-raster.js glass-research-map.js diagnostic-fps.js toolkit-effects.js app.js sky-entry.js stars-app.js; do node --input-type=module --check < "$f"; done
           git add assets/glass-diagnostic/html2canvas-pro*
           git config user.name "Sweet Times diagnostic"
           git config user.email "actions@users.noreply.github.com"
           git commit -m "Pin licensed DOM rasterizer for GPU optical experiments"
           git push origin HEAD:refs/heads/diagnostic-image-output
           git rev-parse HEAD
+          python -m pip install playwright Pillow
+          python -m http.server 8765 > /tmp/server.log 2>&1 &
+          python /tmp/verify-optics.py
