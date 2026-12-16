@@ -1,37 +1,22 @@
-name: Build adaptive image diagnostic
+name: Verify adaptive images in Chromium
 on:
   push:
     branches: [diagnostic-image-build]
 permissions:
-  contents: write
+  contents: read
 jobs:
-  resize:
+  browser:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Build responsive photographs and integrate image controller
+      - name: Test full diagnostic site
         shell: bash
         run: |
           set -euo pipefail
-          cp .github/diagnostic/adaptive-images.js /tmp/adaptive-images.js
-          cp .github/diagnostic/build.py /tmp/build-adaptive.py
-          git fetch https://github.com/budhi-halim/st-website-temp.git a9ce2f9fab6313369905307bf89985db8a91d1f2
-          git switch --detach FETCH_HEAD
-          test "$(git rev-parse HEAD)" = "a9ce2f9fab6313369905307bf89985db8a91d1f2"
-          git reset --soft db7b5cafe1dc0f333e3468d8c37fd8cfe5ee436b
-          cp /tmp/adaptive-images.js adaptive-images.js
-          python -m pip install Pillow
-          python /tmp/build-adaptive.py
-          for f in adaptive-images.js app.js collections.js experience.js sky-entry.js stars-app.js; do
-            node --input-type=module --check < "$f"
-          done
-          git add -A
-          git diff --cached --name-only a9ce2f9fab6313369905307bf89985db8a91d1f2 > /tmp/changed
-          if grep -vE '^(assets/photos/responsive/[^/]+\.webp|adaptive-images\.js|app\.js|collections\.js|experience\.js|sky-entry\.js|stars-app\.js|(en|id)/landscape/index\.html)$' /tmp/changed; then exit 1; fi
-          git config user.name "Sweet Times diagnostic"
-          git config user.email "actions@users.noreply.github.com"
-          git commit -m "Adaptive image diagnostic: crop-aware resolution, zoom and loader integration"
-          git push origin HEAD:refs/heads/diagnostic-image-output
-          git rev-parse HEAD
+          cp .github/diagnostic/verify-adaptive.py /tmp/verify-adaptive.py
+          git switch --detach 5e6e9a3ff3de83dc2dd83874398a1fcbea7d0215
+          python -m pip install playwright
+          python -m http.server 8765 > /tmp/server.log 2>&1 &
+          python /tmp/verify-adaptive.py
