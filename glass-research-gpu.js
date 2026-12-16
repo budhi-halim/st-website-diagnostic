@@ -30,7 +30,7 @@ async function nativeSnapshot(main,w,h,scale,upload){
   canvas.setAttribute('content','drawable');canvas.setAttribute('layoutsubtree','');
   canvas.setAttribute('aria-hidden','true');canvas.inert=true;
   canvas.width=Math.ceil(w*scale);canvas.height=Math.ceil(h*scale);
-  canvas.style.cssText='position:fixed;inset:auto auto 0 0;z-index:18;opacity:.001;pointer-events:none;width:2px;height:2px';
+  canvas.style.cssText='position:fixed;inset:0 auto auto 0;z-index:18;opacity:.001;pointer-events:none;width:'+w+'px;height:'+h+'px';
   const clone=main.cloneNode(true);clone.setAttribute('drawable','');clone.inert=true;
   clone.style.width=w+'px';clone.style.height=h+'px';clone.style.margin='0';
   clone.setAttribute('data-optics-capture-clone','');
@@ -185,7 +185,8 @@ export function createGpuGlass(mode,map){
       snapshot=await reconstructDOM(main,w,h,scale);captureMethod='DOM reconstruction';tw=snapshot.width;th=snapshot.height;
       gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,contentTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,snapshot);
       if(gl.getError()!==gl.NO_ERROR)throw Error('Reconstructed texture upload failed');
-      alpha=true;
+      const probe=snapshot.getContext('2d').getImageData(Math.floor(tw/2),0,1,th).data;
+      alpha=probe.some((v,i)=>i%4===3&&v>16);
     }
     if(!alpha)throw Error('Page texture was blank');
     sourceScale=scale;
