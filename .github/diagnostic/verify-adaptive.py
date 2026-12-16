@@ -32,7 +32,10 @@ with sync_playwright() as pw:
         assert any('/responsive/' in i['src'] for i in imgs)
         print(name,'full originals requested before viewer',[r for r in requests if '/responsive/' not in r],flush=True)
         hero=page.locator('img[data-photo-original$="produk-full-5184.webp"]')
+        hero.scroll_into_view_if_needed()
+        page.wait_for_timeout(500)
         initial=int(hero.get_attribute('data-responsive-selected'))
+        print(name,'hero initial',page.evaluate('()=>({dpr:devicePixelRatio,scale:visualViewport.scale,rect:document.querySelector(\'img[data-photo-original$="produk-full-5184.webp"]\').getBoundingClientRect().toJSON()})'),flush=True)
         if mobile:
             cdp=context.new_cdp_session(page)
             cdp.send('Emulation.setPageScaleFactor',{'pageScaleFactor':2})
@@ -45,9 +48,14 @@ with sync_playwright() as pw:
         else:
             cdp=context.new_cdp_session(page)
             cdp.send('Emulation.setDeviceMetricsOverride',{'width':1440,'height':900,'deviceScaleFactor':3,'mobile':False})
+            page.wait_for_function('devicePixelRatio===3')
+            page.evaluate("window.dispatchEvent(new Event('resize'))")
+            print(name,'emulated DPR',page.evaluate('devicePixelRatio'),flush=True)
             page.wait_for_function(f"Number(document.querySelector('img[data-photo-original$=\"produk-full-5184.webp\"]').dataset.responsiveSelected)>{initial}",timeout=12000)
             upgraded=int(hero.get_attribute('data-responsive-selected'))
             cdp.send('Emulation.setDeviceMetricsOverride',{'width':1440,'height':900,'deviceScaleFactor':1.5,'mobile':False})
+            page.wait_for_function('devicePixelRatio===1.5')
+            page.evaluate("window.dispatchEvent(new Event('resize'))")
             page.wait_for_function(f"Number(document.querySelector('img[data-photo-original$=\"produk-full-5184.webp\"]').dataset.responsiveSelected)<{upgraded}",timeout=12000)
             print(name,'DPR',initial,'->',upgraded,'->',hero.get_attribute('data-responsive-selected'),flush=True)
         button=page.locator('.product-grid [data-product-open]').first
