@@ -23,7 +23,7 @@ function prepareClone(main){
   for(const e of main.querySelectorAll('.reveal'))e.classList.add('is-visible');
   for(const e of main.querySelectorAll('[data-navigation-world]')){e.style.transform='none';e.style.willChange='auto'}
 }
-async function nativeSnapshot(main,w,h,scale){
+async function nativeSnapshot(main,w,h,scale,upload){
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
   if(typeof canvas.requestPaint!=='function'||typeof ctx?.drawElementImage!=='function')throw Error('HTML-in-Canvas unsupported');
   canvas.setAttribute('content','drawable');canvas.setAttribute('layoutsubtree','');
@@ -32,14 +32,32 @@ async function nativeSnapshot(main,w,h,scale){
   canvas.style.cssText='position:fixed;inset:0 auto auto 0;z-index:-3;pointer-events:none;width:'+w+'px;height:'+h+'px';
   const clone=main.cloneNode(true);clone.setAttribute('drawable','');clone.inert=true;
   clone.style.width=w+'px';clone.style.height=h+'px';clone.style.margin='0';
+  clone.setAttribute('data-optics-capture-clone','');
   prepareClone(clone);
+  for(const im of clone.querySelectorAll('img')){
+    im.loading='eager';im.removeAttribute('data-responsive-selected');im.removeAttribute('data-photo-original');
+  }
   canvas.append(clone);document.body.append(canvas);
   try{
-    await Promise.all([...clone.querySelectorAll('img')].map(im=>im.decode().catch(()=>{})));
+    await Promise.race([Promise.all([...clone.querySelectorAll('img')].map(im=>im.decode().catch(()=>{}))),new Promise(resolve=>setTimeout(resolve,2000))]);
     return await new Promise((resolve,reject)=>{
       let done=false;const timer=setTimeout(()=>finish(null,Error('Native capture timeout')),5000);
       function finish(value,error){if(done)return;done=true;clearTimeout(timer);canvas.removeEventListener('paint',paint);error?reject(error):resolve(value)}
-      function paint(){try{ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawElementImage(clone,0,0,canvas.width,canvas.height);finish(canvas)}catch(e){try{canvas.requestPaint()}catch{finish(null,e)}}}
+      function paint(){
+        try{
+          if(upload&&typeof canvas.captureElementImage==='function'){
+            let elementImage;
+            try{
+              elementImage=canvas.captureElementImage(clone);
+              if(upload(elementImage,canvas.width,canvas.height)){
+                finish({width:canvas.width,height:canvas.height,direct:true});return;
+              }
+            }catch{}finally{elementImage?.close?.()}
+          }
+          ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawElementImage(clone,0,0,canvas.width,canvas.height);
+          finish({width:canvas.width,height:canvas.height,canvas});
+        }catch(e){try{canvas.requestPaint()}catch{finish(null,e)}}
+      }
       canvas.addEventListener('paint',paint);canvas.requestPaint();
     });
   }finally{canvas.remove();clone.remove()}
@@ -127,16 +145,43 @@ export function createGpuGlass(mode,map){
     if(!w||!h)throw Error('Page geometry unavailable');
     const max=Math.min(8192,gl.getParameter(gl.MAX_TEXTURE_SIZE));
     const scale=Math.min(low?.42:.85,(max-2)/w,(max-2)/h,Math.sqrt((low?2.5e6:7e6)/(w*h)));
-    const snapshot=await (native?nativeSnapshot(main,w,h,scale):rasterSnapshot(main,w,h,scale));
+    let captureMethod='DOM raster';
+    const uploadNative=(elementImage,tw,th)=>{
+      if(disposed||rev!==revision||typeof gl.texElementSubImage2D!=='function')return false;
+      gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,contentTex);
+      gl.getError();
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,tw,th,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      gl.texElementSubImage2D(gl.TEXTURE_2D,0,0,0,elementImage,{width:tw,height:th});
+      return gl.getError()===gl.NO_ERROR;
+    };
+    const result=native?await nativeSnapshot(main,w,h,scale,uploadNative):null;
+    const snapshot=result?.canvas||(!native?await rasterSnapshot(main,w,h,scale):null);
     if(disposed||rev!==revision)return false;
-    if(!snapshot.width||!snapshot.height||snapshot.width>max||snapshot.height>max)throw Error('Snapshot exceeds texture bounds');
-    gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,contentTex);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,snapshot);
-    if(gl.getError()!==gl.NO_ERROR)throw Error('Page texture upload failed');
+    const tw=result?.width||snapshot?.width,th=result?.height||snapshot?.height;
+    if(!tw||!th||tw>max||th>max)throw Error('Snapshot exceeds texture bounds');
+    if(!result?.direct){
+      gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,contentTex);
+      gl.getError();
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,snapshot);
+      if(gl.getError()!==gl.NO_ERROR)throw Error('Page texture upload failed');
+    }
+    if(native)captureMethod=result?.direct?'HTML-in-Canvas direct':'HTML-in-Canvas 2D';
+    const fbo=gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,contentTex,0);
+    let alpha=false;
+    if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE){
+      const samples=new Uint8Array(th*4);
+      for(const x of [Math.floor(tw/2),Math.floor(tw/4),Math.floor(tw*3/4)]){
+        gl.readPixels(x,0,1,th,gl.RGBA,gl.UNSIGNED_BYTE,samples);
+        if(samples.some((v,i)=>i%4===3&&v>16)){alpha=true;break}
+      }
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(fbo);
+    if(!alpha)throw Error('Page texture was blank');
     sourceScale=scale;
-    root.dataset.opticsCapture=snapshot.width+'x'+snapshot.height;
-    root.dataset.opticsCaptureMethod=native?'HTML-in-Canvas':'DOM raster';
-    snapshot.width=snapshot.height=1;
+    root.dataset.opticsCapture=tw+'x'+th;
+    root.dataset.opticsCaptureMethod=captureMethod;
+    if(snapshot)snapshot.width=snapshot.height=1;
     measurePage();return true;
   }
   async function setup(){
@@ -152,7 +197,7 @@ export function createGpuGlass(mode,map){
       if(disposed)return;
       active=true;canvas.style.display=enabled?'block':'none';
       for(const [h,r] of hosts){r.optic.classList.remove('is-simulated');h.dataset.glassBackend='WebGL cached DOM'}
-      label(native?'WEBGL native DOM':low?'WEBGL low-res DOM':'WEBGL raster DOM');delete root.dataset.opticsFailure;
+      label(native?(root.dataset.opticsCaptureMethod.endsWith('direct')?'WEBGL native direct':'WEBGL native 2D'):low?'WEBGL low-res DOM':'WEBGL raster DOM');delete root.dataset.opticsFailure;
       draw();
     }catch(error){fail(error)}
   }
