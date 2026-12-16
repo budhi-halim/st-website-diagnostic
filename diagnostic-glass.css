@@ -78,3 +78,18 @@ html[data-diag-glass="scenic"] .diag-glass-scene .scene-dawn{background-image:ur
 html[data-diag-glass="scenic"] .diag-glass-scene .scene-evening{background-image:url("./assets/glass-diagnostic/scene-evening.webp");opacity:var(--evening-weight)}
 html[data-diag-glass="scenic"] .diag-glass-scene .scene-night{background-image:url("./assets/glass-diagnostic/scene-night.webp");opacity:var(--night-weight)}
 @media(forced-colors:active){html[data-diag-glass] .glass-optic--simulated{display:none}}
+
+.glass-optic--research{position:absolute;inset:0;border-radius:inherit;pointer-events:none;overflow:hidden;z-index:0}
+.glass-optic--research .research-pane{position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:color-mix(in srgb,#f3fff9 2.2%,transparent);box-shadow:inset 0 0 0 1px #f5fffac2,inset 0 0 20px oklch(1 0 0 / .035),0 12px 40px oklch(0 0 0 / .045)}
+.glass-optic--research .research-strip{position:absolute;pointer-events:none;background:transparent}
+.glass-optic--research .research-strip.top{inset:0 0 auto;height:8px}
+.glass-optic--research .research-strip.bottom{inset:auto 0 0;height:8px}
+.glass-optic--research .research-strip.left{inset:8px auto 8px 0;width:8px}
+.glass-optic--research .research-strip.right{inset:8px 0 8px auto;width:8px}
+.glass-optic--research .research-rim{display:none;position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(155deg,#fff9 0%,#fff0 25%,#fff0 75%,#c7ffe54d 100%),linear-gradient(180deg,#f5fff445 0%,#d1f6e90a 38%,#e0ffec12 68%,#547d6b46 100%);box-shadow:inset 0 1px 1px #fffe,inset 1px 0 2px #f7fffad9,inset -1px -2px 2px #244c4060,inset 0 4px 5px -2px #f7fffae8,inset 0 -4px 5px -2px #90bda66e,inset 0 0 0 2px #ffffff38,inset 0 0 8px #f3fff54d}
+.glass-optic--research.is-simulated .research-rim{display:block}
+.glass-optic--research.is-simulated .research-pane{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;visibility:hidden}
+.glass-optic--research .research-pane,.glass-optic--research .research-rim{z-index:0}
+html[data-optics-research] .glass-optic--research::after{z-index:3}
+.glass-research-gpu{position:fixed;inset:0 auto auto 0;width:100vw;height:100dvh;z-index:19;pointer-events:none;contain:strict;background:transparent;display:block}
+@media(forced-colors:active){.glass-research-gpu,.glass-optic--research{display:none!important}}

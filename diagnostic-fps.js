@@ -9,7 +9,7 @@ if(config?.fps){
     overlay=document.createElement('div');
     overlay.setAttribute('aria-hidden','true');
     overlay.id='diagnostic-fps';
-    overlay.style.cssText='position:fixed;left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));z-index:2147483640;pointer-events:none;contain:strict;width:190px;height:76px;box-sizing:border-box;padding:7px 9px;border-radius:6px;background:#10251eea;color:#e8fff0;font:11px/15px ui-monospace,monospace;white-space:pre;isolation:isolate;transform:translateZ(0)';
+    overlay.style.cssText='position:fixed;left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));z-index:2147483640;pointer-events:none;contain:strict;width:190px;height:'+(config.research?91:76)+'px;box-sizing:border-box;padding:7px 9px;border-radius:6px;background:#10251eea;color:#e8fff0;font:11px/15px ui-monospace,monospace;white-space:pre;isolation:isolate;transform:translateZ(0)';
     text=document.createTextNode('Sampling frame cadence…');overlay.append(text);document.body.append(overlay);
     frame=requestAnimationFrame(sample);
   }
@@ -46,7 +46,7 @@ if(config?.fps){
       text.nodeValue='FPS '+fmt(r?.fps)+'  p95 '+fmt(r?.p95,1)+'ms\n'+
         (moving?'ACTIVE ':'LAST ')+kind.toUpperCase()+'\n'+
         'FPS '+fmt(m?.fps)+'  1% low '+fmt(m?.low)+'\n'+
-        'p95 '+fmt(m?.p95,1)+'ms  n='+motion.length;
+        'p95 '+fmt(m?.p95,1)+'ms  n='+motion.length+(config.research?'\n'+(document.documentElement.dataset.opticsBackend||'INITIALIZING').slice(0,29):'');
     }
     frame=requestAnimationFrame(sample);
   }
