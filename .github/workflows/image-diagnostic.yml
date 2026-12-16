@@ -1,4 +1,4 @@
-name: Verify adaptive images in Chromium
+name: Verify diagnostic test selector
 on:
   push:
     branches: [diagnostic-image-build]
@@ -11,12 +11,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Test full diagnostic site
+      - name: Validate diagnostic modes
         shell: bash
         run: |
           set -euo pipefail
-          cp .github/diagnostic/verify-adaptive.py /tmp/verify-adaptive.py
-          git switch --detach 5e6e9a3ff3de83dc2dd83874398a1fcbea7d0215
+          cp .github/diagnostic/verify-modes.py /tmp/verify-modes.py
+          git switch --detach 166e69a028e79f4e6449d7f05e6f2d3a80632413
+          for f in app.js adaptive-images.js toolkit-effects.js anchor-navigation.js diagnostic-fps.js sky-entry.js stars-app.js; do node --input-type=module --check < "$f"; done
           python -m pip install playwright
           python -m http.server 8765 > /tmp/server.log 2>&1 &
-          python /tmp/verify-adaptive.py
+          python /tmp/verify-modes.py
